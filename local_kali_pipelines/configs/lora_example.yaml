@@ -1,0 +1,121 @@
+# ==============================================================================
+# Standard LoRA Training Configuration (16-bit, No Quantization)
+# ==============================================================================
+#
+# This configuration is for standard LoRA fine-tuning WITHOUT 4-bit quantization.
+# Use this when you have 12GB+ VRAM and want maximum quality.
+#
+# For 8GB GPUs, use qlora_example.yaml instead.
+#
+# Usage:
+#   python train_lora.py --config configs/lora_example.yaml
+#
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Model Configuration
+# ------------------------------------------------------------------------------
+model:
+  # Base model (non-quantized versions for standard LoRA)
+  # Note: For 16-bit LoRA, we use the non-4bit versions
+  name: "unsloth/Llama-3.2-1B-Instruct"
+  
+  # Maximum sequence length
+  max_seq_length: 2048
+  
+  # Data type (null = auto-detect)
+  dtype: null
+  
+  # Set to false for standard LoRA (16-bit)
+  load_in_4bit: false
+
+# ------------------------------------------------------------------------------
+# LoRA Configuration
+# ------------------------------------------------------------------------------
+lora:
+  # LoRA rank - can use higher values with more VRAM
+  r: 32  # Higher rank possible with 16-bit
+  
+  # LoRA alpha (usually 2x rank for 16-bit LoRA)
+  lora_alpha: 64
+  
+  # Dropout for regularization
+  lora_dropout: 0.05
+  
+  # Target modules
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+  
+  # Rank-Stabilized LoRA
+  use_rslora: true
+  
+  # Gradient checkpointing (important for memory)
+  use_gradient_checkpointing: "unsloth"
+
+# ------------------------------------------------------------------------------
+# Training Configuration
+# ------------------------------------------------------------------------------
+training:
+  output_dir: "./outputs/lora_example"
+  
+  num_train_epochs: 1
+  
+  # Can use larger batch size with more VRAM
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 2
+  
+  learning_rate: 1.0e-4  # Slightly lower for 16-bit
+  weight_decay: 0.01
+  warmup_ratio: 0.03
+  lr_scheduler_type: "linear"
+  
+  # Standard optimizer (not 8-bit for 16-bit training)
+  optim: "adamw_torch"
+  
+  logging_steps: 10
+  save_steps: 100
+  save_total_limit: 3
+  seed: 42
+  
+  report_to: "none"
+  push_to_hub: false
+
+# ------------------------------------------------------------------------------
+# Dataset Configuration
+# ------------------------------------------------------------------------------
+dataset:
+  path: "datasets/sample_train.jsonl"
+  format: "alpaca"
+  
+  column_mapping:
+    instruction: "instruction"
+    input: "input"
+    output: "output"
+  
+  chat_template: "llama-3"
+  validation_split: 0.1
+  max_samples: null
+  shuffle: true
+
+# ------------------------------------------------------------------------------
+# Evaluation Configuration
+# ------------------------------------------------------------------------------
+evaluation:
+  do_eval: true
+  eval_steps: 50
+  eval_strategy: "steps"
+
+# ------------------------------------------------------------------------------
+# Export Configuration
+# ------------------------------------------------------------------------------
+export:
+  save_lora_adapter: true
+  save_merged_model: false
+  export_gguf: false
+

@@ -1,0 +1,502 @@
+#!/usr/bin/env python3
+"""
+==============================================================================
+Export LoRA Adapter to Ollama/GGUF Format
+==============================================================================
+
+This script exports your fine-tuned LoRA adapters to formats compatible with
+Ollama, llama.cpp, and other inference engines.
+
+⚠️  RUN ON KALI GPU ONLY ⚠️
+Export operations require GPU memory to load and merge the model.
+
+Supported Export Formats:
+- GGUF (for llama.cpp, Ollama, GPT4All, etc.)
+- Merged 16-bit (full precision merged model)
+- Merged 4-bit (quantized merged model)
+- LoRA-only (just the adapter weights)
+
+Usage:
+    # Export to GGUF with q4_k_m quantization (recommended)
+    python export_lora_to_ollama_or_gguf.py \
+        --adapter_path ./outputs/qlora_example/lora_adapter \
+        --export_format gguf \
+        --quantization q4_k_m
+    
+    # Export to merged 16-bit model
+    python export_lora_to_ollama_or_gguf.py \
+        --adapter_path ./outputs/qlora_example/lora_adapter \
+        --export_format merged_16bit
+    
+    # Generate Ollama Modelfile
+    python export_lora_to_ollama_or_gguf.py \
+        --adapter_path ./outputs/qlora_example/lora_adapter \
+        --export_format gguf \
+        --generate_modelfile
+
+Author: Your ML Pipeline
+==============================================================================
+"""
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Optional
+
+import torch
+
+
+# ==============================================================================
+# Export Functions
+# ==============================================================================
+
+def export_to_gguf(
+    model, 
+    tokenizer, 
+    output_path: str, 
+    quantization: str = "q4_k_m"
+):
+    """
+    Export the merged model to GGUF format.
+    
+    Supported quantization methods:
+    - "q4_k_m": 4-bit quantization, medium (recommended balance of size/quality)
+    - "q5_k_m": 5-bit quantization, medium (better quality, larger)
+    - "q8_0": 8-bit quantization (best quality, largest)
+    - "f16": 16-bit float (largest, no quantization loss)
+    - "f32": 32-bit float (huge, not recommended)
+    """
+    print(f"\n📦 Exporting to GGUF format...")
+    print(f"   Quantization: {quantization}")
+    print(f"   Output path: {output_path}")
+    
+    os.makedirs(output_path, exist_ok=True)
+    
+    # Use Unsloth's built-in GGUF export
+    model.save_pretrained_gguf(
+        output_path,
+        tokenizer,
+        quantization_method=quantization
+    )
+    
+    # Find the generated GGUF file
+    gguf_files = list(Path(output_path).glob("*.gguf"))
+    if gguf_files:
+        print(f"\n✅ GGUF file created: {gguf_files[0]}")
+        return str(gguf_files[0])
+    else:
+        print("⚠️ GGUF file not found in output directory")
+        return None
+
+
+def export_merged_16bit(model, tokenizer, output_path: str):
+    """Export as a fully merged 16-bit model."""
+    print(f"\n📦 Exporting merged 16-bit model...")
+    print(f"   Output path: {output_path}")
+    
+    os.makedirs(output_path, exist_ok=True)
+    
+    model.save_pretrained_merged(
+        output_path,
+        tokenizer,
+        save_method="merged_16bit"
+    )
+    
+    print(f"\n✅ Merged model saved to: {output_path}")
+    return output_path
+
+
+def export_merged_4bit(model, tokenizer, output_path: str):
+    """Export as a merged 4-bit quantized model."""
+    print(f"\n📦 Exporting merged 4-bit model...")
+    print(f"   Output path: {output_path}")
+    
+    os.makedirs(output_path, exist_ok=True)
+    
+    model.save_pretrained_merged(
+        output_path,
+        tokenizer,
+        save_method="merged_4bit_forced"
+    )
+    
+    print(f"\n✅ Merged 4-bit model saved to: {output_path}")
+    return output_path
+
+
+def export_lora_only(model, tokenizer, output_path: str):
+    """Export only the LoRA adapter weights (smallest)."""
+    print(f"\n📦 Exporting LoRA adapter only...")
+    print(f"   Output path: {output_path}")
+    
+    os.makedirs(output_path, exist_ok=True)
+    
+    model.save_pretrained(output_path)
+    tokenizer.save_pretrained(output_path)
+    
+    print(f"\n✅ LoRA adapter saved to: {output_path}")
+    return output_path
+
+
+# ==============================================================================
+# Ollama Modelfile Generation
+# ==============================================================================
+
+def generate_ollama_modelfile(
+    gguf_path: str,
+    model_name: str,
+    output_path: str,
+    system_prompt: Optional[str] = None
+):
+    """
+    Generate an Ollama Modelfile for the exported model.
+    
+    The Modelfile tells Ollama how to load and run your model.
+    """
+    print(f"\n📄 Generating Ollama Modelfile...")
+    
+    # Default system prompt if not provided
+    if not system_prompt:
+        system_prompt = "You are a helpful AI assistant."
+    
+    modelfile_content = f'''# Ollama Modelfile for {model_name}
+# Generated by export_lora_to_ollama_or_gguf.py
+#
+# Usage:
+#   ollama create {model_name} -f Modelfile
+#   ollama run {model_name}
+
+# Path to the GGUF file
+FROM {gguf_path}
+
+# System prompt (customize this for your use case)
+SYSTEM """
+{system_prompt}
+"""
+
+# Model parameters (adjust as needed)
+PARAMETER temperature 0.7
+PARAMETER top_p 0.9
+PARAMETER top_k 40
+PARAMETER num_predict 256
+PARAMETER stop "<|eot_id|>"
+PARAMETER stop "<|end_of_text|>"
+
+# Template for chat (Llama 3 format - adjust for your model)
+TEMPLATE """
+{{{{- if .System }}}}<|start_header_id|>system<|end_header_id|>
+
+{{{{ .System }}}}<|eot_id|>{{{{- end }}}}
+{{{{- range .Messages }}}}<|start_header_id|>{{{{ .Role }}}}<|end_header_id|>
+
+{{{{ .Content }}}}<|eot_id|>
+{{{{- end }}}}<|start_header_id|>assistant<|end_header_id|>
+
+"""
+
+# License information
+LICENSE """
+This model was fine-tuned using Unsloth.
+Base model license applies.
+"""
+'''
+    
+    modelfile_path = os.path.join(output_path, "Modelfile")
+    with open(modelfile_path, 'w') as f:
+        f.write(modelfile_content)
+    
+    print(f"✅ Modelfile saved to: {modelfile_path}")
+    
+    # Print usage instructions
+    print("\n" + "=" * 60)
+    print("OLLAMA USAGE INSTRUCTIONS")
+    print("=" * 60)
+    print(f"""
+1. Make sure Ollama is installed:
+   curl -fsSL https://ollama.com/install.sh | sh
+
+2. Create the model in Ollama:
+   cd {output_path}
+   ollama create {model_name} -f Modelfile
+
+3. Run your model:
+   ollama run {model_name}
+
+4. Or use the API:
+   curl http://localhost:11434/api/generate -d '{{
+     "model": "{model_name}",
+     "prompt": "Hello, how are you?"
+   }}'
+""")
+    print("=" * 60)
+    
+    return modelfile_path
+
+
+def generate_llamacpp_instructions(gguf_path: str, output_path: str):
+    """Generate instructions for using with llama.cpp."""
+    
+    instructions = f"""
+# llama.cpp Usage Instructions
+
+## Running the Model
+
+### Option 1: Interactive Chat
+```bash
+./llama-cli -m {gguf_path} \\
+    --interactive-first \\
+    --color \\
+    -c 2048 \\
+    -n 256 \\
+    --temp 0.7 \\
+    --repeat-penalty 1.1
+```
+
+### Option 2: One-shot Generation
+```bash
+./llama-cli -m {gguf_path} \\
+    -p "What is machine learning?" \\
+    -n 256 \\
+    --temp 0.7
+```
+
+### Option 3: Server Mode (API)
+```bash
+./llama-server -m {gguf_path} \\
+    --host 0.0.0.0 \\
+    --port 8080 \\
+    -c 2048
+```
+
+Then query the API:
+```bash
+curl http://localhost:8080/completion \\
+    -H "Content-Type: application/json" \\
+    -d '{{"prompt": "What is AI?", "n_predict": 256}}'
+```
+
+## Key Parameters
+
+- `-c`: Context size (2048-4096 typical)
+- `-n`: Max tokens to generate
+- `--temp`: Temperature (0.1=deterministic, 1.0=creative)
+- `--repeat-penalty`: Penalty for repetition (1.0-1.2)
+- `-t`: Number of threads to use
+- `-ngl`: Number of GPU layers (for GPU acceleration)
+
+## GPU Acceleration
+
+For NVIDIA GPUs, rebuild llama.cpp with CUDA:
+```bash
+cmake -B build -DLLAMA_CUDA=ON
+cmake --build build --config Release
+```
+
+Then run with GPU layers:
+```bash
+./llama-cli -m {gguf_path} -ngl 99 ...
+```
+"""
+    
+    instructions_path = os.path.join(output_path, "LLAMACPP_USAGE.md")
+    with open(instructions_path, 'w') as f:
+        f.write(instructions)
+    
+    print(f"📄 llama.cpp instructions saved to: {instructions_path}")
+    return instructions_path
+
+
+# ==============================================================================
+# Model Loading
+# ==============================================================================
+
+def load_finetuned_model(adapter_path: str, max_seq_length: int = 2048):
+    """Load the fine-tuned model from adapter path."""
+    from unsloth import FastLanguageModel
+    from peft import PeftModel
+    
+    # Load adapter config
+    adapter_config_path = os.path.join(adapter_path, 'adapter_config.json')
+    
+    if os.path.exists(adapter_config_path):
+        with open(adapter_config_path, 'r') as f:
+            adapter_config = json.load(f)
+        base_model_name = adapter_config.get('base_model_name_or_path')
+    else:
+        raise FileNotFoundError(
+            f"adapter_config.json not found in {adapter_path}. "
+            "Make sure this is a valid LoRA adapter directory."
+        )
+    
+    print(f"\n🔄 Loading model...")
+    print(f"   Base model: {base_model_name}")
+    print(f"   Adapter: {adapter_path}")
+    
+    # Load base model
+    model, tokenizer = FastLanguageModel.from_pretrained(
+        model_name=base_model_name,
+        max_seq_length=max_seq_length,
+        load_in_4bit=True,
+    )
+    
+    # Load adapter
+    model = PeftModel.from_pretrained(model, adapter_path)
+    
+    return model, tokenizer, base_model_name
+
+
+# ==============================================================================
+# Main Entry Point
+# ==============================================================================
+
+def parse_args():
+    """Parse command line arguments."""
+    parser = argparse.ArgumentParser(
+        description="Export LoRA adapter to Ollama/GGUF format",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+    # Export to GGUF (for Ollama)
+    python export_lora_to_ollama_or_gguf.py \\
+        --adapter_path ./outputs/qlora_example/lora_adapter \\
+        --export_format gguf \\
+        --quantization q4_k_m
+    
+    # Export to merged 16-bit model
+    python export_lora_to_ollama_or_gguf.py \\
+        --adapter_path ./outputs/qlora_example/lora_adapter \\
+        --export_format merged_16bit
+    
+    # Export GGUF with Ollama Modelfile
+    python export_lora_to_ollama_or_gguf.py \\
+        --adapter_path ./outputs/qlora_example/lora_adapter \\
+        --export_format gguf \\
+        --generate_modelfile \\
+        --model_name my-custom-llama
+        """
+    )
+    
+    parser.add_argument(
+        '--adapter_path', type=str, required=True,
+        help='Path to the fine-tuned LoRA adapter directory'
+    )
+    parser.add_argument(
+        '--output_dir', type=str, default=None,
+        help='Output directory (default: adapter_path/../exports)'
+    )
+    parser.add_argument(
+        '--export_format', type=str, default='gguf',
+        choices=['gguf', 'merged_16bit', 'merged_4bit', 'lora_only'],
+        help='Export format (default: gguf)'
+    )
+    parser.add_argument(
+        '--quantization', type=str, default='q4_k_m',
+        choices=['q4_k_m', 'q5_k_m', 'q8_0', 'f16', 'f32'],
+        help='GGUF quantization method (default: q4_k_m)'
+    )
+    parser.add_argument(
+        '--generate_modelfile', action='store_true',
+        help='Generate Ollama Modelfile'
+    )
+    parser.add_argument(
+        '--model_name', type=str, default='my-finetuned-model',
+        help='Name for the model in Ollama (default: my-finetuned-model)'
+    )
+    parser.add_argument(
+        '--system_prompt', type=str, default=None,
+        help='Custom system prompt for the Modelfile'
+    )
+    parser.add_argument(
+        '--max_seq_length', type=int, default=2048,
+        help='Maximum sequence length (default: 2048)'
+    )
+    
+    return parser.parse_args()
+
+
+def main():
+    """Main export pipeline."""
+    args = parse_args()
+    
+    print("=" * 60)
+    print("LoRA to Ollama/GGUF Export Tool")
+    print("=" * 60)
+    
+    # Check CUDA
+    if torch.cuda.is_available():
+        print(f"✓ GPU: {torch.cuda.get_device_name(0)}")
+        print(f"✓ VRAM: {torch.cuda.get_device_properties(0).total_memory / 1e9:.2f} GB")
+    else:
+        print("⚠️ WARNING: CUDA not available. Export may be slow or fail.")
+    
+    # Determine output directory
+    if args.output_dir:
+        output_dir = args.output_dir
+    else:
+        output_dir = os.path.join(
+            os.path.dirname(args.adapter_path),
+            f"export_{args.export_format}"
+        )
+    
+    print(f"\n📂 Output directory: {output_dir}")
+    
+    # Load model
+    model, tokenizer, base_model_name = load_finetuned_model(
+        args.adapter_path,
+        args.max_seq_length
+    )
+    
+    # Export based on format
+    gguf_path = None
+    
+    if args.export_format == 'gguf':
+        gguf_path = export_to_gguf(
+            model, tokenizer, output_dir, args.quantization
+        )
+    elif args.export_format == 'merged_16bit':
+        export_merged_16bit(model, tokenizer, output_dir)
+    elif args.export_format == 'merged_4bit':
+        export_merged_4bit(model, tokenizer, output_dir)
+    elif args.export_format == 'lora_only':
+        export_lora_only(model, tokenizer, output_dir)
+    
+    # Generate Modelfile if requested
+    if args.generate_modelfile and gguf_path:
+        generate_ollama_modelfile(
+            gguf_path,
+            args.model_name,
+            output_dir,
+            args.system_prompt
+        )
+        generate_llamacpp_instructions(gguf_path, output_dir)
+    
+    # Save export info
+    export_info = {
+        'adapter_path': args.adapter_path,
+        'base_model': base_model_name,
+        'export_format': args.export_format,
+        'quantization': args.quantization if args.export_format == 'gguf' else None,
+        'output_dir': output_dir,
+        'gguf_path': gguf_path
+    }
+    
+    info_path = os.path.join(output_dir, 'export_info.json')
+    with open(info_path, 'w') as f:
+        json.dump(export_info, f, indent=2)
+    
+    print("\n" + "=" * 60)
+    print("✅ Export complete!")
+    print("=" * 60)
+    print(f"\nExported files are in: {output_dir}")
+    
+    if gguf_path:
+        print(f"\n🚀 Quick Start with Ollama:")
+        print(f"   cd {output_dir}")
+        print(f"   ollama create {args.model_name} -f Modelfile")
+        print(f"   ollama run {args.model_name}")
+
+
+if __name__ == '__main__':
+    main()
+

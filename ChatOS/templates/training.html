@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatOS - Training Studio</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Training-specific styles */
+        .training-layout {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            height: 100vh;
+            background: var(--bg-primary);
+        }
+        
+        .training-sidebar {
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .training-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .training-header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .training-header p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+        
+        .job-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+        
+        .job-card {
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        
+        .job-card:hover {
+            border-color: var(--accent-color);
+        }
+        
+        .job-card.selected {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px var(--accent-color-alpha);
+        }
+        
+        .job-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 0.75rem;
+        }
+        
+        .job-name {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+        
+        .job-status {
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .status-pending { background: var(--warning-bg); color: var(--warning-color); }
+        .status-running { background: var(--info-bg); color: var(--info-color); }
+        .status-completed { background: var(--success-bg); color: var(--success-color); }
+        .status-failed { background: var(--error-bg); color: var(--error-color); }
+        .status-cancelled { background: var(--bg-primary); color: var(--text-secondary); }
+        
+        .job-meta {
+            display: flex;
+            gap: 1rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+        }
+        
+        .job-progress {
+            height: 4px;
+            background: var(--bg-primary);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        
+        .job-progress-bar {
+            height: 100%;
+            background: var(--accent-gradient);
+            transition: width 0.3s;
+        }
+        
+        .training-main {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .training-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 1.5rem;
+            background: var(--bg-secondary);
+        }
+        
+        .tab-btn {
+            padding: 1rem 1.5rem;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-weight: 500;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        
+        .tab-btn:hover {
+            color: var(--text-primary);
+        }
+        
+        .tab-btn.active {
+            color: var(--accent-color);
+            border-bottom-color: var(--accent-color);
+        }
+        
+        .tab-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.5rem;
+        }
+        
+        .tab-panel {
+            display: none;
+        }
+        
+        .tab-panel.active {
+            display: block;
+        }
+        
+        /* Form Styles */
+        .form-section {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-section h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        
+        .form-group label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+        
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            padding: 0.75rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            font-family: inherit;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+        
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+        
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 1rem;
+        }
+        
+        .preset-card {
+            background: var(--bg-tertiary);
+            border: 2px solid transparent;
+            border-radius: 12px;
+            padding: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        
+        .preset-card:hover {
+            border-color: var(--border-color);
+        }
+        
+        .preset-card.selected {
+            border-color: var(--accent-color);
+            background: var(--accent-color-alpha);
+        }
+        
+        .preset-icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .preset-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .preset-desc {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+        
+        /* Job Detail View */
+        .job-detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .job-detail-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        
+        .job-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .metric-card {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1rem;
+            text-align: center;
+        }
+        
+        .metric-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--accent-color);
+        }
+        
+        .metric-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+        
+        .log-viewer {
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            padding: 1rem;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            line-height: 1.6;
+        }
+        
+        .log-entry {
+            padding: 0.25rem 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+        
+        .log-time {
+            color: var(--text-secondary);
+        }
+        
+        /* Progress Ring */
+        .progress-ring {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 1rem;
+        }
+        
+        .progress-ring circle {
+            fill: none;
+            stroke-width: 8;
+        }
+        
+        .progress-ring .bg {
+            stroke: var(--bg-tertiary);
+        }
+        
+        .progress-ring .progress {
+            stroke: url(#gradient);
+            stroke-linecap: round;
+            transform: rotate(-90deg);
+            transform-origin: center;
+            transition: stroke-dashoffset 0.3s;
+        }
+        
+        .progress-text {
+            font-size: 1.5rem;
+            font-weight: 700;
+            fill: var(--text-primary);
+        }
+        
+        /* Navigation */
+        .nav-back {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            transition: color 0.2s;
+        }
+        
+        .nav-back:hover {
+            color: var(--text-primary);
+        }
+        
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+        
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+        
+        .empty-state h3 {
+            font-size: 1.25rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+        
+        /* Tooltip */
+        .tooltip {
+            position: relative;
+        }
+        
+        .tooltip::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.5rem 0.75rem;
+            background: var(--bg-tertiary);
+            border-radius: 6px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        
+        .tooltip:hover::after {
+            opacity: 1;
+        }
+        
+        /* Loading Animation */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .loading {
+            animation: pulse 1.5s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="training-layout">
+        <!-- Sidebar: Job List -->
+        <aside class="training-sidebar">
+            <a href="/" class="nav-back">
+                <span>←</span>
+                <span>Back to Chat</span>
+            </a>
+            
+            <div class="training-header">
+                <h1>🦥 Training Studio</h1>
+                <p>Fine-tune LLMs with Unsloth - 2x faster, 70% less VRAM</p>
+            </div>
+            
+            <div style="padding: 1rem; border-bottom: 1px solid var(--border-color);">
+                <button class="btn btn-primary" style="width: 100%;" onclick="showNewJobPanel()">
+                    ➕ New Training Job
+                </button>
+            </div>
+            
+            <div class="job-list" id="job-list">
+                <div class="empty-state" id="no-jobs">
+                    <div class="empty-state-icon">📭</div>
+                    <h3>No Training Jobs</h3>
+                    <p>Create your first fine-tuning job to get started</p>
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="training-main">
+            <div class="training-tabs">
+                <button class="tab-btn active" data-tab="new-job" onclick="switchTab('new-job')">
+                    ✨ Create Job
+                </button>
+                <button class="tab-btn" data-tab="job-detail" onclick="switchTab('job-detail')">
+                    📊 Job Details
+                </button>
+                <button class="tab-btn" data-tab="export" onclick="switchTab('export')">
+                    📤 Export
+                </button>
+            </div>
+            
+            <div class="tab-content">
+                <!-- New Job Panel -->
+                <div class="tab-panel active" id="panel-new-job">
+                    <form id="new-job-form" onsubmit="createJob(event)">
+                        <!-- Job Name -->
+                        <div class="form-section">
+                            <h3>📝 Job Configuration</h3>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Job Name</label>
+                                    <input type="text" id="job-name" placeholder="my-finetuned-model" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Training Mode</label>
+                                    <select id="training-mode">
+                                        <option value="qlora">QLoRA (4-bit, recommended)</option>
+                                        <option value="lora">LoRA (16-bit)</option>
+                                        <option value="full">Full Fine-tuning</option>
+                                        <option value="grpo">GRPO (Reinforcement Learning)</option>
+                                        <option value="dpo">DPO (Preference Learning)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Model Selection -->
+                        <div class="form-section">
+                            <h3>🤖 Base Model</h3>
+                            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem;">
+                                Select a pre-configured model preset or enter a custom HuggingFace model
+                            </p>
+                            <div class="preset-grid" id="preset-grid">
+                                <!-- Populated by JS -->
+                            </div>
+                            <div class="form-grid" style="margin-top: 1rem;">
+                                <div class="form-group full-width">
+                                    <label>Custom Model (optional)</label>
+                                    <input type="text" id="custom-model" placeholder="e.g., unsloth/Qwen2.5-7B-Instruct-bnb-4bit">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Dataset -->
+                        <div class="form-section">
+                            <h3>📚 Training Dataset</h3>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Dataset Source</label>
+                                    <select id="dataset-source" onchange="toggleDatasetInputs()">
+                                        <option value="local">Local File</option>
+                                        <option value="huggingface">HuggingFace Hub</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Dataset Format</label>
+                                    <select id="dataset-format">
+                                        <option value="alpaca">Alpaca (instruction/input/output)</option>
+                                        <option value="sharegpt">ShareGPT (conversations)</option>
+                                        <option value="text">Raw Text</option>
+                                    </select>
+                                </div>
+                                <div class="form-group full-width" id="dataset-path-group">
+                                    <label>Dataset Path</label>
+                                    <input type="text" id="dataset-path" placeholder="/path/to/dataset.json">
+                                </div>
+                                <div class="form-group full-width" id="dataset-name-group" style="display: none;">
+                                    <label>HuggingFace Dataset</label>
+                                    <input type="text" id="dataset-name" placeholder="e.g., tatsu-lab/alpaca">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Training Config -->
+                        <div class="form-section">
+                            <h3>⚙️ Hyperparameters</h3>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Max Steps</label>
+                                    <input type="number" id="max-steps" value="100" min="10">
+                                </div>
+                                <div class="form-group">
+                                    <label>Learning Rate</label>
+                                    <input type="number" id="learning-rate" value="0.0002" step="0.0001">
+                                </div>
+                                <div class="form-group">
+                                    <label>Batch Size</label>
+                                    <input type="number" id="batch-size" value="2" min="1">
+                                </div>
+                                <div class="form-group">
+                                    <label>Gradient Accumulation</label>
+                                    <input type="number" id="gradient-accum" value="4" min="1">
+                                </div>
+                                <div class="form-group">
+                                    <label>Max Sequence Length</label>
+                                    <input type="number" id="max-seq-length" value="2048" min="256" step="256">
+                                </div>
+                                <div class="form-group">
+                                    <label>LoRA Rank</label>
+                                    <input type="number" id="lora-rank" value="16" min="4" step="4">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+                            <button type="button" class="btn btn-secondary" onclick="resetForm()">Reset</button>
+                            <button type="submit" class="btn btn-primary">Create Job</button>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Job Detail Panel -->
+                <div class="tab-panel" id="panel-job-detail">
+                    <div id="job-detail-content">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">👈</div>
+                            <h3>Select a Job</h3>
+                            <p>Click on a job in the sidebar to view details</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Export Panel -->
+                <div class="tab-panel" id="panel-export">
+                    <div class="form-section">
+                        <h3>📤 Export Trained Model</h3>
+                        <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
+                            Export your fine-tuned model to GGUF for llama.cpp, or create an Ollama model
+                        </p>
+                        
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Select Completed Job</label>
+                                <select id="export-job-select">
+                                    <option value="">-- Select a job --</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Export Format</label>
+                                <select id="export-format">
+                                    <option value="q4_k_m">GGUF Q4_K_M (4-bit, balanced)</option>
+                                    <option value="q5_k_m">GGUF Q5_K_M (5-bit, quality)</option>
+                                    <option value="q8_0">GGUF Q8_0 (8-bit, high quality)</option>
+                                    <option value="f16">GGUF F16 (16-bit, maximum quality)</option>
+                                    <option value="merged_16bit">Merged 16-bit (for vLLM)</option>
+                                    <option value="ollama">Ollama (ready to use)</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-top: 1.5rem;">
+                            <button class="btn btn-primary" onclick="exportModel()">
+                                🚀 Export Model
+                            </button>
+                        </div>
+                        
+                        <div id="export-result" style="margin-top: 1.5rem; display: none;">
+                            <!-- Export results will appear here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <svg style="position: absolute; width: 0; height: 0;">
+        <defs>
+            <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" style="stop-color: var(--accent-color);" />
+                <stop offset="100%" style="stop-color: #00e5ff;" />
+            </linearGradient>
+        </defs>
+    </svg>
+
+    <script>
+        // =============================================================================
+        // State
+        // =============================================================================
+        
+        let presets = [];
+        let jobs = [];
+        let selectedPreset = null;
+        let selectedJobId = null;
+        let refreshInterval = null;
+        
+        // =============================================================================
+        // Initialization
+        // =============================================================================
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadPresets();
+            await loadJobs();
+            startAutoRefresh();
+        });
+        
+        // =============================================================================
+        // API Calls
+        // =============================================================================
+        
+        async function loadPresets() {
+            try {
+                const response = await fetch('/api/training/presets');
+                presets = await response.json();
+                renderPresets();
+            } catch (error) {
+                console.error('Failed to load presets:', error);
+            }
+        }
+        
+        async function loadJobs() {
+            try {
+                const response = await fetch('/api/training/jobs');
+                jobs = await response.json();
+                renderJobs();
+                updateExportJobSelect();
+            } catch (error) {
+                console.error('Failed to load jobs:', error);
+            }
+        }
+        
+        async function createJob(event) {
+            event.preventDefault();
+            
+            const jobName = document.getElementById('job-name').value;
+            const mode = document.getElementById('training-mode').value;
+            const datasetSource = document.getElementById('dataset-source').value;
+            const datasetFormat = document.getElementById('dataset-format').value;
+            
+            // Determine model
+            let modelName = document.getElementById('custom-model').value;
+            if (!modelName && selectedPreset) {
+                modelName = selectedPreset.model_name;
+            }
+            
+            if (!modelName) {
+                alert('Please select a model preset or enter a custom model');
+                return;
+            }
+            
+            // Determine dataset
+            let datasetPath = null;
+            let datasetName = null;
+            if (datasetSource === 'local') {
+                datasetPath = document.getElementById('dataset-path').value;
+                if (!datasetPath) {
+                    alert('Please enter a dataset path');
+                    return;
+                }
+            } else {
+                datasetName = document.getElementById('dataset-name').value;
+                if (!datasetName) {
+                    alert('Please enter a HuggingFace dataset name');
+                    return;
+                }
+            }
+            
+            const requestBody = {
+                name: jobName,
+                mode: mode,
+                base_model: {
+                    model_name: modelName,
+                    max_seq_length: parseInt(document.getElementById('max-seq-length').value),
+                    load_in_4bit: mode === 'qlora',
+                },
+                lora: {
+                    r: parseInt(document.getElementById('lora-rank').value),
+                },
+                hyperparams: {
+                    max_steps: parseInt(document.getElementById('max-steps').value),
+                    learning_rate: parseFloat(document.getElementById('learning-rate').value),
+                    per_device_train_batch_size: parseInt(document.getElementById('batch-size').value),
+                    gradient_accumulation_steps: parseInt(document.getElementById('gradient-accum').value),
+                },
+                dataset: {
+                    dataset_path: datasetPath,
+                    dataset_name: datasetName,
+                    dataset_format: datasetFormat,
+                },
+            };
+            
+            try {
+                const response = await fetch('/api/training/jobs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody),
+                });
+                
+                if (response.ok) {
+                    const job = await response.json();
+                    await loadJobs();
+                    selectJob(job.id);
+                    
+                    // Auto-start the job
+                    if (confirm('Job created! Do you want to start training now?')) {
+                        await startJob(job.id);
+                    }
+                } else {
+                    const error = await response.json();
+                    alert('Failed to create job: ' + error.detail);
+                }
+            } catch (error) {
+                alert('Error creating job: ' + error.message);
+            }
+        }
+        
+        async function startJob(jobId) {
+            try {
+                const response = await fetch(`/api/training/jobs/${jobId}/start`, {
+                    method: 'POST',
+                });
+                
+                if (response.ok) {
+                    await loadJobs();
+                    switchTab('job-detail');
+                } else {
+                    const error = await response.json();
+                    alert('Failed to start job: ' + error.detail);
+                }
+            } catch (error) {
+                alert('Error starting job: ' + error.message);
+            }
+        }
+        
+        async function cancelJob(jobId) {
+            if (!confirm('Are you sure you want to cancel this job?')) return;
+            
+            try {
+                const response = await fetch(`/api/training/jobs/${jobId}/cancel`, {
+                    method: 'POST',
+                });
+                
+                if (response.ok) {
+                    await loadJobs();
+                }
+            } catch (error) {
+                alert('Error canceling job: ' + error.message);
+            }
+        }
+        
+        async function deleteJob(jobId) {
+            if (!confirm('Are you sure you want to delete this job and all its outputs?')) return;
+            
+            try {
+                const response = await fetch(`/api/training/jobs/${jobId}`, {
+                    method: 'DELETE',
+                });
+                
+                if (response.ok) {
+                    selectedJobId = null;
+                    await loadJobs();
+                    renderJobDetail();
+                }
+            } catch (error) {
+                alert('Error deleting job: ' + error.message);
+            }
+        }
+        
+        async function exportModel() {
+            const jobId = document.getElementById('export-job-select').value;
+            const format = document.getElementById('export-format').value;
+            
+            if (!jobId) {
+                alert('Please select a job to export');
+                return;
+            }
+            
+            const resultDiv = document.getElementById('export-result');
+            resultDiv.style.display = 'block';
+            resultDiv.innerHTML = '<div class="loading">🔄 Exporting model... This may take a while...</div>';
+            
+            try {
+                const response = await fetch(`/api/training/jobs/${jobId}/export`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        export_format: format,
+                    }),
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    resultDiv.innerHTML = `
+                        <div style="background: var(--success-bg); color: var(--success-color); padding: 1rem; border-radius: 8px;">
+                            <strong>✅ Export Successful!</strong><br>
+                            <code style="display: block; margin-top: 0.5rem;">${result.path}</code>
+                            ${result.instructions ? `<p style="margin-top: 0.5rem;">${result.instructions}</p>` : ''}
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div style="background: var(--error-bg); color: var(--error-color); padding: 1rem; border-radius: 8px;">
+                            <strong>❌ Export Failed</strong><br>
+                            ${result.error}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div style="background: var(--error-bg); color: var(--error-color); padding: 1rem; border-radius: 8px;">
+                        <strong>❌ Export Failed</strong><br>
+                        ${error.message}
+                    </div>
+                `;
+            }
+        }
+        
+        // =============================================================================
+        // UI Rendering
+        // =============================================================================
+        
+        function renderPresets() {
+            const grid = document.getElementById('preset-grid');
+            const icons = {
+                'qwen': '🔮',
+                'llama': '🦙',
+                'mistral': '🌬️',
+                'phi': 'φ',
+                'gemma': '💎',
+                'deepseek': '🔍',
+            };
+            
+            grid.innerHTML = presets.map(preset => {
+                const icon = Object.entries(icons).find(([k]) => preset.id.includes(k))?.[1] || '🤖';
+                return `
+                    <div class="preset-card ${selectedPreset?.id === preset.id ? 'selected' : ''}"
+                         onclick="selectPreset('${preset.id}')">
+                        <div class="preset-icon">${icon}</div>
+                        <div class="preset-name">${preset.name}</div>
+                        <div class="preset-desc">${preset.load_in_4bit ? '4-bit' : '16-bit'} • ${preset.max_seq_length} ctx</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function renderJobs() {
+            const container = document.getElementById('job-list');
+            const noJobs = document.getElementById('no-jobs');
+            
+            if (jobs.length === 0) {
+                noJobs.style.display = 'block';
+                return;
+            }
+            
+            noJobs.style.display = 'none';
+            
+            container.innerHTML = jobs.map(job => `
+                <div class="job-card ${selectedJobId === job.id ? 'selected' : ''}"
+                     onclick="selectJob('${job.id}')">
+                    <div class="job-card-header">
+                        <span class="job-name">${job.name}</span>
+                        <span class="job-status status-${job.status}">${job.status}</span>
+                    </div>
+                    <div class="job-meta">
+                        <span>📊 ${job.mode}</span>
+                        <span>🔢 ${job.current_step}/${job.total_steps}</span>
+                    </div>
+                    <div class="job-progress">
+                        <div class="job-progress-bar" style="width: ${job.progress}%"></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderJobDetail() {
+            const container = document.getElementById('job-detail-content');
+            
+            if (!selectedJobId) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">👈</div>
+                        <h3>Select a Job</h3>
+                        <p>Click on a job in the sidebar to view details</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const job = jobs.find(j => j.id === selectedJobId);
+            if (!job) return;
+            
+            const circumference = 2 * Math.PI * 52;
+            const offset = circumference - (job.progress / 100) * circumference;
+            
+            container.innerHTML = `
+                <div class="job-detail-header">
+                    <div class="job-detail-title">${job.name}</div>
+                    <div class="job-actions">
+                        ${job.status === 'pending' ? `
+                            <button class="btn btn-primary btn-small" onclick="startJob('${job.id}')">▶️ Start</button>
+                        ` : ''}
+                        ${job.status === 'running' ? `
+                            <button class="btn btn-secondary btn-small" onclick="cancelJob('${job.id}')">⏹️ Cancel</button>
+                        ` : ''}
+                        ${['completed', 'failed', 'cancelled'].includes(job.status) ? `
+                            <button class="btn btn-secondary btn-small" onclick="deleteJob('${job.id}')">🗑️ Delete</button>
+                        ` : ''}
+                    </div>
+                </div>
+                
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <svg class="progress-ring" viewBox="0 0 120 120">
+                            <circle class="bg" cx="60" cy="60" r="52"/>
+                            <circle class="progress" cx="60" cy="60" r="52"
+                                    stroke-dasharray="${circumference}"
+                                    stroke-dashoffset="${offset}"/>
+                            <text class="progress-text" x="60" y="65" text-anchor="middle">${job.progress.toFixed(0)}%</text>
+                        </svg>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value">${job.current_step}</div>
+                        <div class="metric-label">Current Step</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value">${job.total_steps}</div>
+                        <div class="metric-label">Total Steps</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value">${job.current_loss?.toFixed(4) || 'N/A'}</div>
+                        <div class="metric-label">Current Loss</div>
+                    </div>
+                </div>
+                
+                <div class="form-section">
+                    <h3>📋 Training Logs</h3>
+                    <div class="log-viewer" id="log-viewer">
+                        ${job.logs.map(log => `<div class="log-entry">${escapeHtml(log)}</div>`).join('')}
+                    </div>
+                </div>
+                
+                ${job.error ? `
+                    <div class="form-section" style="background: var(--error-bg);">
+                        <h3 style="color: var(--error-color);">❌ Error</h3>
+                        <pre style="color: var(--error-color); white-space: pre-wrap;">${escapeHtml(job.error)}</pre>
+                    </div>
+                ` : ''}
+            `;
+            
+            // Auto-scroll log viewer
+            const logViewer = document.getElementById('log-viewer');
+            if (logViewer) {
+                logViewer.scrollTop = logViewer.scrollHeight;
+            }
+        }
+        
+        function updateExportJobSelect() {
+            const select = document.getElementById('export-job-select');
+            const completedJobs = jobs.filter(j => j.status === 'completed');
+            
+            select.innerHTML = '<option value="">-- Select a job --</option>' +
+                completedJobs.map(job => `<option value="${job.id}">${job.name}</option>`).join('');
+        }
+        
+        // =============================================================================
+        // Event Handlers
+        // =============================================================================
+        
+        function selectPreset(presetId) {
+            selectedPreset = presets.find(p => p.id === presetId);
+            document.getElementById('custom-model').value = '';
+            renderPresets();
+        }
+        
+        function selectJob(jobId) {
+            selectedJobId = jobId;
+            renderJobs();
+            renderJobDetail();
+            switchTab('job-detail');
+        }
+        
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tabId);
+            });
+            document.querySelectorAll('.tab-panel').forEach(panel => {
+                panel.classList.toggle('active', panel.id === `panel-${tabId}`);
+            });
+        }
+        
+        function showNewJobPanel() {
+            switchTab('new-job');
+        }
+        
+        function toggleDatasetInputs() {
+            const source = document.getElementById('dataset-source').value;
+            document.getElementById('dataset-path-group').style.display = source === 'local' ? 'flex' : 'none';
+            document.getElementById('dataset-name-group').style.display = source === 'huggingface' ? 'flex' : 'none';
+        }
+        
+        function resetForm() {
+            document.getElementById('new-job-form').reset();
+            selectedPreset = null;
+            renderPresets();
+        }
+        
+        function startAutoRefresh() {
+            refreshInterval = setInterval(async () => {
+                // Only refresh if there are running jobs
+                const hasRunning = jobs.some(j => j.status === 'running');
+                if (hasRunning) {
+                    await loadJobs();
+                    if (selectedJobId) {
+                        renderJobDetail();
+                    }
+                }
+            }, 2000);
+        }
+        
+        // =============================================================================
+        // Utilities
+        // =============================================================================
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
+

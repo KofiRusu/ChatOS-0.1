@@ -354,6 +354,127 @@ class OllamaModelRequest(BaseModel):
 
 
 # =============================================================================
+# Training (Unsloth Integration)
+# =============================================================================
+
+class TrainingModelConfigRequest(BaseModel):
+    """Model configuration for training."""
+    model_name: str = Field(..., description="HuggingFace model name or preset")
+    max_seq_length: int = Field(default=2048, description="Maximum sequence length")
+    load_in_4bit: bool = Field(default=True, description="Load in 4-bit quantization")
+    load_in_8bit: bool = Field(default=False, description="Load in 8-bit quantization")
+    load_in_16bit: bool = Field(default=False, description="Load in 16-bit")
+
+
+class TrainingLoRAConfigRequest(BaseModel):
+    """LoRA configuration."""
+    r: int = Field(default=16, description="LoRA rank")
+    lora_alpha: int = Field(default=16, description="LoRA alpha")
+    lora_dropout: float = Field(default=0.0, description="Dropout rate")
+    target_modules: List[str] = Field(
+        default=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+        description="Modules to apply LoRA to"
+    )
+    use_rslora: bool = Field(default=False, description="Use rank-stabilized LoRA")
+
+
+class TrainingHyperparamsRequest(BaseModel):
+    """Training hyperparameters."""
+    per_device_train_batch_size: int = Field(default=2, description="Batch size per device")
+    gradient_accumulation_steps: int = Field(default=4, description="Gradient accumulation steps")
+    warmup_steps: int = Field(default=10, description="Warmup steps")
+    max_steps: int = Field(default=100, description="Maximum training steps")
+    learning_rate: float = Field(default=2e-4, description="Learning rate")
+    weight_decay: float = Field(default=0.01, description="Weight decay")
+    optim: str = Field(default="adamw_8bit", description="Optimizer")
+    logging_steps: int = Field(default=10, description="Log every N steps")
+    seed: int = Field(default=3407, description="Random seed")
+
+
+class TrainingDatasetConfigRequest(BaseModel):
+    """Dataset configuration."""
+    dataset_name: Optional[str] = Field(None, description="HuggingFace dataset name")
+    dataset_path: Optional[str] = Field(None, description="Local dataset file path")
+    dataset_format: str = Field(default="alpaca", description="Dataset format: alpaca, sharegpt, text")
+    max_samples: Optional[int] = Field(None, description="Maximum samples to use")
+    instruction_field: str = Field(default="instruction", description="Field name for instructions")
+    input_field: str = Field(default="input", description="Field name for inputs")
+    output_field: str = Field(default="output", description="Field name for outputs")
+
+
+class TrainingJobCreateRequest(BaseModel):
+    """Request to create a training job."""
+    name: str = Field(..., description="Job name")
+    mode: str = Field(default="qlora", description="Training mode: lora, qlora, full, grpo, dpo")
+    base_model: TrainingModelConfigRequest = Field(..., description="Base model configuration")
+    lora: Optional[TrainingLoRAConfigRequest] = Field(None, description="LoRA configuration")
+    hyperparams: TrainingHyperparamsRequest = Field(..., description="Training hyperparameters")
+    dataset: TrainingDatasetConfigRequest = Field(..., description="Dataset configuration")
+
+
+class TrainingJobFromPresetRequest(BaseModel):
+    """Request to create a training job from a preset."""
+    name: str = Field(..., description="Job name")
+    preset_id: str = Field(..., description="Model preset ID")
+    dataset_path: str = Field(..., description="Path to training dataset")
+    dataset_format: str = Field(default="alpaca", description="Dataset format")
+    max_steps: int = Field(default=100, description="Maximum training steps")
+    mode: str = Field(default="qlora", description="Training mode")
+
+
+class TrainingJobResponse(BaseModel):
+    """Training job response."""
+    id: str
+    name: str
+    mode: str
+    status: str
+    progress: float
+    current_step: int
+    total_steps: int
+    current_loss: Optional[float]
+    output_dir: str
+    created_at: str
+    started_at: Optional[str]
+    completed_at: Optional[str]
+    error: Optional[str]
+    logs: List[str]
+    metrics: Dict[str, Any]
+
+
+class TrainingPresetResponse(BaseModel):
+    """Training preset response."""
+    id: str
+    name: str
+    model_name: str
+    max_seq_length: int
+    load_in_4bit: bool
+
+
+class TrainingExportRequest(BaseModel):
+    """Request to export a trained model."""
+    export_format: str = Field(..., description="Export format: q4_k_m, q8_0, f16, merged_16bit, ollama")
+    quantization_method: Optional[str] = Field(None, description="Quantization method for GGUF")
+
+
+class TrainingExportResponse(BaseModel):
+    """Export operation response."""
+    success: bool
+    path: Optional[str] = None
+    error: Optional[str] = None
+    modelfile: Optional[str] = None
+    instructions: Optional[str] = None
+
+
+class DatasetTemplateResponse(BaseModel):
+    """Dataset template information."""
+    id: str
+    name: str
+    description: str
+    example: Dict[str, Any]
+    fields: List[str]
+
+
+# =============================================================================
 # Error
 # =============================================================================
 

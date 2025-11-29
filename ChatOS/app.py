@@ -745,6 +745,160 @@ async def delete_ollama_model(model_name: str):
 
 
 # =============================================================================
+# Training API (Unsloth Integration)
+# =============================================================================
+
+@app.get("/training", response_class=HTMLResponse, include_in_schema=False)
+async def training_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(request, "training.html")
+
+
+@app.get("/api/training/presets", response_model=List[dict], tags=["Training"])
+async def list_training_presets():
+    """List available model presets for training."""
+    from ChatOS.controllers.training import get_training_manager
+    mgr = get_training_manager()
+    return mgr.get_presets()
+
+
+@app.get("/api/training/templates", response_model=List[dict], tags=["Training"])
+async def list_dataset_templates():
+    """List available dataset format templates."""
+    from ChatOS.controllers.training import get_dataset_templates
+    templates_dict = get_dataset_templates()
+    return [{"id": k, **v} for k, v in templates_dict.items()]
+
+
+@app.get("/api/training/jobs", response_model=List[dict], tags=["Training"])
+async def list_training_jobs():
+    """List all training jobs."""
+    from ChatOS.controllers.training import get_training_manager
+    mgr = get_training_manager()
+    return mgr.list_jobs()
+
+
+@app.get("/api/training/jobs/{job_id}", tags=["Training"])
+async def get_training_job(job_id: str):
+    """Get a specific training job."""
+    from ChatOS.controllers.training import get_training_manager
+    mgr = get_training_manager()
+    job = mgr.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job.to_dict()
+
+
+@app.post("/api/training/jobs", tags=["Training"])
+async def create_training_job(request: dict):
+    """Create a new training job."""
+    from ChatOS.controllers.training import (
+        get_training_manager,
+        TrainingMode,
+        ModelConfig,
+        LoRAConfig,
+        TrainingConfig,
+        DatasetConfig,
+    )
+    
+    mgr = get_training_manager()
+    
+    try:
+        # Support both old and new field names for flexibility
+        model_cfg = ModelConfig(**request.get("base_model", request.get("model_config", {})))
+        lora_cfg = LoRAConfig(**(request.get("lora", request.get("lora_config")) or {}))
+        training_cfg = TrainingConfig(**request.get("hyperparams", request.get("training_config", {})))
+        dataset_cfg = DatasetConfig(**request.get("dataset", request.get("dataset_config", {})))
+        mode = TrainingMode(request.get("mode", "qlora"))
+        
+        job = mgr.create_job(
+            name=request["name"],
+            mode=mode,
+            model_config=model_cfg,
+            lora_config=lora_cfg,
+            training_config=training_cfg,
+            dataset_config=dataset_cfg,
+        )
+        
+        return job.to_dict()
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/training/jobs/preset", tags=["Training"])
+async def create_training_job_from_preset(request: dict):
+    """Create a training job from a preset."""
+    from ChatOS.controllers.training import get_training_manager, TrainingMode
+    
+    mgr = get_training_manager()
+    
+    try:
+        mode = TrainingMode(request.get("mode", "qlora"))
+        job = mgr.create_job_from_preset(
+            name=request["name"],
+            preset_id=request["preset_id"],
+            dataset_path=request["dataset_path"],
+            dataset_format=request.get("dataset_format", "alpaca"),
+            max_steps=request.get("max_steps", 100),
+            mode=mode,
+        )
+        return job.to_dict()
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/training/jobs/{job_id}/start", tags=["Training"])
+async def start_training_job(job_id: str):
+    """Start/queue a training job."""
+    from ChatOS.controllers.training import get_training_manager
+    
+    mgr = get_training_manager()
+    if mgr.queue_job(job_id):
+        return {"success": True, "message": "Job queued for training"}
+    raise HTTPException(status_code=400, detail="Could not queue job")
+
+
+@app.post("/api/training/jobs/{job_id}/cancel", tags=["Training"])
+async def cancel_training_job(job_id: str):
+    """Cancel a pending training job."""
+    from ChatOS.controllers.training import get_training_manager
+    
+    mgr = get_training_manager()
+    if mgr.cancel_job(job_id):
+        return {"success": True}
+    raise HTTPException(status_code=400, detail="Could not cancel job")
+
+
+@app.delete("/api/training/jobs/{job_id}", tags=["Training"])
+async def delete_training_job(job_id: str):
+    """Delete a training job and its outputs."""
+    from ChatOS.controllers.training import get_training_manager
+    
+    mgr = get_training_manager()
+    if mgr.delete_job(job_id):
+        return {"success": True}
+    raise HTTPException(status_code=400, detail="Could not delete job")
+
+
+@app.post("/api/training/jobs/{job_id}/export", tags=["Training"])
+async def export_trained_model(job_id: str, request: dict):
+    """Export a trained model to GGUF, Ollama, etc."""
+    from ChatOS.controllers.training import get_training_manager, ExportFormat
+    
+    mgr = get_training_manager()
+    
+    try:
+        export_format = ExportFormat(request["export_format"])
+        result = await mgr.export_model(
+            job_id=job_id,
+            export_format=export_format,
+            quantization_method=request.get("quantization_method"),
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# =============================================================================
 # Legacy
 # =============================================================================
 

@@ -1,0 +1,221 @@
+# ==============================================================================
+# QLoRA Training Configuration - Example
+# ==============================================================================
+#
+# This is a minimal example configuration for fine-tuning a small LLM using
+# QLoRA (Quantized LoRA) with Unsloth on an 8GB VRAM GPU.
+#
+# Usage:
+#   python train_qlora.py --config configs/qlora_example.yaml
+#
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Model Configuration
+# ------------------------------------------------------------------------------
+model:
+  # Base model to fine-tune (Hugging Face model ID or local path)
+  # Recommended small models for 8GB VRAM:
+  #   - "unsloth/Llama-3.2-1B-Instruct-bnb-4bit" (1B params, ~2GB VRAM)
+  #   - "unsloth/Llama-3.2-3B-Instruct-bnb-4bit" (3B params, ~4GB VRAM)
+  #   - "unsloth/Phi-3.5-mini-instruct-bnb-4bit" (3.8B params, ~4GB VRAM)
+  #   - "unsloth/Qwen2.5-7B-Instruct-bnb-4bit"   (7B params, ~6GB VRAM)
+  # For testing/demo, we use the smallest one:
+  name: "unsloth/Llama-3.2-1B-Instruct-bnb-4bit"
+  
+  # Maximum sequence length (context window)
+  # Keep shorter for faster training and lower VRAM usage
+  max_seq_length: 2048
+  
+  # Data type for computation (auto-detected, but can be forced)
+  # Options: "float16", "bfloat16", null (auto)
+  dtype: null
+  
+  # Load in 4-bit quantization (QLoRA)
+  load_in_4bit: true
+
+# ------------------------------------------------------------------------------
+# LoRA Configuration
+# ------------------------------------------------------------------------------
+lora:
+  # LoRA rank - higher = more parameters but more expressive
+  # Typical values: 8, 16, 32, 64
+  # Start with 16 for a good balance
+  r: 16
+  
+  # LoRA alpha (scaling factor) - usually same as rank or 2x rank
+  lora_alpha: 16
+  
+  # Dropout for LoRA layers (0 = no dropout, 0.05-0.1 for regularization)
+  lora_dropout: 0.0
+  
+  # Which modules to apply LoRA to
+  # These are the key attention/MLP layers that benefit most from fine-tuning
+  target_modules:
+    - "q_proj"      # Query projection in attention
+    - "k_proj"      # Key projection in attention
+    - "v_proj"      # Value projection in attention
+    - "o_proj"      # Output projection in attention
+    - "gate_proj"   # MLP gate (for models that use it)
+    - "up_proj"     # MLP up projection
+    - "down_proj"   # MLP down projection
+  
+  # Use Rank-Stabilized LoRA (RSLoRA) - recommended for stability
+  use_rslora: true
+  
+  # Use gradient checkpointing to save VRAM (trades memory for compute)
+  use_gradient_checkpointing: "unsloth"  # "unsloth" for optimized version
+
+# ------------------------------------------------------------------------------
+# Training Configuration
+# ------------------------------------------------------------------------------
+training:
+  # Output directory for checkpoints and logs
+  output_dir: "./outputs/qlora_example"
+  
+  # Number of training epochs (full passes through the dataset)
+  # For quick testing: 1-3 epochs
+  # For actual training: 3-10 epochs depending on dataset size
+  num_train_epochs: 1
+  
+  # Alternatively, specify max training steps (overrides epochs if set)
+  # max_steps: 100
+  
+  # Batch size per GPU (reduce if you run out of memory)
+  # With gradient accumulation, effective batch = per_device_batch * gradient_accumulation
+  per_device_train_batch_size: 2
+  
+  # Gradient accumulation steps (simulates larger batch size)
+  gradient_accumulation_steps: 4
+  
+  # Learning rate - typical range for LoRA: 1e-5 to 2e-4
+  learning_rate: 2.0e-4
+  
+  # Weight decay (L2 regularization) - 0.01 is common
+  weight_decay: 0.01
+  
+  # Warmup ratio (fraction of training for LR warmup)
+  warmup_ratio: 0.03
+  
+  # LR scheduler type
+  lr_scheduler_type: "linear"
+  
+  # Optimizer - "adamw_8bit" is memory efficient, "adamw_torch" is standard
+  optim: "adamw_8bit"
+  
+  # Logging frequency (every N steps)
+  logging_steps: 10
+  
+  # Save checkpoint frequency (every N steps)
+  save_steps: 100
+  
+  # Maximum checkpoints to keep (older ones deleted)
+  save_total_limit: 3
+  
+  # Random seed for reproducibility
+  seed: 42
+  
+  # Mixed precision training (handled by Unsloth automatically)
+  # fp16: true  # For older GPUs
+  # bf16: true  # For newer GPUs (Ampere+)
+  
+  # Push to Hugging Face Hub (set to true and configure hub settings below)
+  push_to_hub: false
+  
+  # Report metrics to (options: "wandb", "tensorboard", "none")
+  report_to: "none"
+
+# ------------------------------------------------------------------------------
+# Dataset Configuration
+# ------------------------------------------------------------------------------
+dataset:
+  # Path to your dataset file (CSV, JSON, or JSONL)
+  # Can be a Hugging Face dataset name or local path
+  path: "datasets/sample_train.jsonl"
+  
+  # Dataset format - how to interpret your data
+  # Options: "alpaca", "sharegpt", "completion", "custom"
+  format: "alpaca"
+  
+  # Column mappings (for custom format)
+  # These map your dataset columns to what the trainer expects
+  column_mapping:
+    instruction: "instruction"
+    input: "input"          # Optional additional context
+    output: "output"        # Expected response
+    system: "system"        # Optional system prompt
+  
+  # Chat/Prompt template to use
+  # Options: "llama-3", "chatml", "phi-3", "qwen-2", "alpaca", "mistral"
+  # Use the template that matches your base model
+  chat_template: "llama-3"
+  
+  # Validation split (fraction of data for validation)
+  validation_split: 0.1
+  
+  # Maximum number of samples to use (for testing, set to small number)
+  # Set to null for full dataset
+  max_samples: null
+  
+  # Whether to shuffle the dataset
+  shuffle: true
+
+# ------------------------------------------------------------------------------
+# Evaluation Configuration
+# ------------------------------------------------------------------------------
+evaluation:
+  # Whether to run evaluation during training
+  do_eval: true
+  
+  # Evaluation frequency (every N steps)
+  eval_steps: 50
+  
+  # Evaluation strategy: "steps", "epoch", or "no"
+  eval_strategy: "steps"
+  
+  # Separate eval dataset path (if different from train)
+  # If null, uses the validation split from training data
+  eval_dataset_path: null
+
+# ------------------------------------------------------------------------------
+# Export Configuration
+# ------------------------------------------------------------------------------
+export:
+  # Whether to save LoRA adapter weights separately
+  save_lora_adapter: true
+  
+  # Whether to merge adapter into base model and save
+  save_merged_model: false
+  
+  # Whether to export to GGUF format (for Ollama, llama.cpp)
+  export_gguf: false
+  
+  # GGUF quantization type if exporting
+  # Options: "q4_k_m", "q5_k_m", "q8_0", "f16"
+  gguf_quantization: "q4_k_m"
+
+# ------------------------------------------------------------------------------
+# Advanced Configuration
+# ------------------------------------------------------------------------------
+advanced:
+  # Enable DeepSpeed for multi-GPU training
+  # Requires additional setup
+  use_deepspeed: false
+  
+  # DeepSpeed config file path
+  deepspeed_config: null
+  
+  # Enable FSDP (Fully Sharded Data Parallel)
+  use_fsdp: false
+  
+  # Custom prompt template (overrides chat_template if set)
+  # Use {instruction}, {input}, {output} placeholders
+  custom_prompt_template: null
+  
+  # Whether to pack multiple sequences into one for efficiency
+  packing: false
+  
+  # NEFTune noise alpha (0 = disabled, 5-15 = recommended)
+  # Adds noise to embeddings during training for better generalization
+  neftune_noise_alpha: 0
+

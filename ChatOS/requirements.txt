@@ -33,6 +33,23 @@ httpx>=0.26.0
 # transformers>=4.37.0
 
 # =============================================================================
+# Training Dependencies (Unsloth Integration)
+# =============================================================================
+# Install for fine-tuning capabilities:
+#
+# pip install unsloth
+#
+# Or with CUDA 12.x:
+# pip install unsloth[cu121]
+#
+# Required for training:
+# trl>=0.12.0
+# datasets>=2.16.0
+# peft>=0.7.0
+# bitsandbytes>=0.42.0
+# accelerate>=0.25.0
+
+# =============================================================================
 # Development & Testing
 # =============================================================================
 

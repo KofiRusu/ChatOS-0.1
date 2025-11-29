@@ -1,0 +1,63 @@
+[
+  {
+    "instruction": "Explain what machine learning is.",
+    "input": "",
+    "output": "Machine learning is a subset of artificial intelligence that enables computers to learn and improve from experience without being explicitly programmed. Instead of following hard-coded rules, ML algorithms identify patterns in data and use those patterns to make predictions or decisions. There are three main types: supervised learning (learning from labeled examples), unsupervised learning (finding hidden patterns), and reinforcement learning (learning through trial and error)."
+  },
+  {
+    "instruction": "Write a Python function to calculate the factorial of a number.",
+    "input": "",
+    "output": "```python\ndef factorial(n):\n    \"\"\"Calculate the factorial of a non-negative integer.\"\"\"\n    if n < 0:\n        raise ValueError(\"Factorial is not defined for negative numbers\")\n    if n == 0 or n == 1:\n        return 1\n    return n * factorial(n - 1)\n\n# Example usage:\nprint(factorial(5))  # Output: 120\n```"
+  },
+  {
+    "instruction": "Summarize the following text.",
+    "input": "The Internet of Things (IoT) refers to the growing network of physical devices, vehicles, appliances, and other items embedded with sensors, software, and connectivity that enables them to collect and exchange data. These devices can range from simple household items like smart thermostats to complex industrial machinery. The IoT has the potential to transform various industries by enabling more efficient operations, predictive maintenance, and new business models. However, it also raises concerns about privacy, security, and the environmental impact of producing billions of connected devices.",
+    "output": "The Internet of Things (IoT) is a network of sensor-equipped physical devices that collect and share data. While IoT can revolutionize industries through efficiency and new business opportunities, it also presents challenges related to privacy, security, and environmental concerns."
+  },
+  {
+    "instruction": "What are the key differences between Python and JavaScript?",
+    "input": "",
+    "output": "Key differences between Python and JavaScript:\n\n1. **Use Case**: Python is primarily used for backend development, data science, and automation. JavaScript was originally for web browsers but now works everywhere via Node.js.\n\n2. **Syntax**: Python uses indentation for code blocks and is known for readability. JavaScript uses curly braces and semicolons.\n\n3. **Typing**: Python is dynamically typed but supports type hints. JavaScript is also dynamically typed with TypeScript as a typed alternative.\n\n4. **Execution**: Python is interpreted. JavaScript runs in browsers or Node.js runtime.\n\n5. **Concurrency**: Python has the GIL limiting true parallelism. JavaScript uses an event loop for non-blocking I/O."
+  },
+  {
+    "instruction": "Convert the following temperature from Celsius to Fahrenheit.",
+    "input": "25 degrees Celsius",
+    "output": "25 degrees Celsius is equal to 77 degrees Fahrenheit.\n\nFormula: °F = (°C × 9/5) + 32\nCalculation: (25 × 9/5) + 32 = 45 + 32 = 77°F"
+  },
+  {
+    "instruction": "Write a haiku about programming.",
+    "input": "",
+    "output": "Code flows like water,\nBugs emerge from shadowed depths,\nDebugger brings light."
+  },
+  {
+    "instruction": "Explain the concept of recursion with an example.",
+    "input": "",
+    "output": "Recursion is a programming technique where a function calls itself to solve smaller instances of the same problem. It requires:\n\n1. **Base case**: A condition that stops the recursion\n2. **Recursive case**: The function calling itself with a simpler input\n\n**Example - Calculating sum of list:**\n```python\ndef sum_list(numbers):\n    # Base case: empty list\n    if not numbers:\n        return 0\n    # Recursive case: first element + sum of rest\n    return numbers[0] + sum_list(numbers[1:])\n\nprint(sum_list([1, 2, 3, 4]))  # Output: 10\n```\n\nThe function keeps calling itself with smaller lists until it reaches an empty list (base case), then adds up all the values as it returns."
+  },
+  {
+    "instruction": "Create a SQL query to find all users who registered in the last 30 days.",
+    "input": "Table: users (id, name, email, created_at)",
+    "output": "```sql\nSELECT id, name, email, created_at\nFROM users\nWHERE created_at >= DATE_SUB(CURRENT_DATE, INTERVAL 30 DAY)\nORDER BY created_at DESC;\n```\n\nAlternative syntax for different databases:\n\n**PostgreSQL:**\n```sql\nWHERE created_at >= CURRENT_DATE - INTERVAL '30 days'\n```\n\n**SQLite:**\n```sql\nWHERE created_at >= DATE('now', '-30 days')\n```"
+  },
+  {
+    "instruction": "What is the difference between REST and GraphQL APIs?",
+    "input": "",
+    "output": "**REST (Representational State Transfer):**\n- Multiple endpoints for different resources (e.g., /users, /posts)\n- Fixed data structure returned by each endpoint\n- Uses HTTP methods (GET, POST, PUT, DELETE)\n- Can lead to over-fetching or under-fetching data\n- Simpler to cache\n\n**GraphQL:**\n- Single endpoint for all queries\n- Client specifies exactly what data it needs\n- Uses queries and mutations\n- Eliminates over-fetching and under-fetching\n- More complex caching strategies needed\n- Strong typing with schema definition\n\n**When to use REST:** Simple APIs, extensive caching needs, team familiarity\n**When to use GraphQL:** Complex data requirements, mobile apps needing efficiency, rapidly evolving frontends"
+  },
+  {
+    "instruction": "Explain Docker containers in simple terms.",
+    "input": "",
+    "output": "Docker containers are like lightweight, portable boxes that package your application with everything it needs to run - code, libraries, settings, and dependencies.\n\n**Key benefits:**\n1. **Consistency**: \"Works on my machine\" becomes \"works everywhere\"\n2. **Isolation**: Each container runs independently\n3. **Efficiency**: Containers share the host OS, using less resources than VMs\n4. **Portability**: Run anywhere Docker is installed\n\n**Analogy**: Think of containers like shipping containers. Just as physical containers standardized global shipping by providing uniform packaging, Docker containers standardize software deployment by packaging applications uniformly regardless of what's inside."
+  },
+  {
+    "instruction": "Write a regex pattern to validate email addresses.",
+    "input": "",
+    "output": "Here's a practical regex pattern for email validation:\n\n```regex\n^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$\n```\n\n**Breakdown:**\n- `^` - Start of string\n- `[a-zA-Z0-9._%+-]+` - Username: letters, numbers, dots, underscores, percent, plus, hyphen\n- `@` - Literal @ symbol\n- `[a-zA-Z0-9.-]+` - Domain name: letters, numbers, dots, hyphens\n- `\\.` - Literal dot\n- `[a-zA-Z]{2,}` - TLD: at least 2 letters\n- `$` - End of string\n\n**Python example:**\n```python\nimport re\n\npattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$'\nemail = \"user@example.com\"\n\nif re.match(pattern, email):\n    print(\"Valid email\")\n```\n\nNote: For production, consider using a library like `email-validator` for comprehensive validation."
+  },
+  {
+    "instruction": "What is the time complexity of binary search?",
+    "input": "",
+    "output": "Binary search has a time complexity of **O(log n)**.\n\n**Why?**\nWith each comparison, binary search eliminates half of the remaining elements:\n- Start with n elements\n- After 1 comparison: n/2 elements\n- After 2 comparisons: n/4 elements\n- After k comparisons: n/2^k elements\n\nWe stop when n/2^k = 1, which gives us k = log₂(n) comparisons.\n\n**Comparison:**\n| Algorithm | Time Complexity |\n|-----------|----------------|\n| Linear Search | O(n) |\n| Binary Search | O(log n) |\n\n**Example:** Searching in 1 million elements:\n- Linear search: up to 1,000,000 comparisons\n- Binary search: up to 20 comparisons (log₂(1,000,000) ≈ 20)\n\n**Requirement:** The array must be sorted for binary search to work."
+  }
+]
+

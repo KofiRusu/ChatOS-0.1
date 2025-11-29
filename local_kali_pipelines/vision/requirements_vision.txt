@@ -1,0 +1,40 @@
+# ==============================================================================
+# Vision Model Dependencies
+# ==============================================================================
+# 
+# These are additional packages needed for vision-language models (LLaVA, etc.)
+# Install AFTER the main requirements.txt
+# 
+# Usage:
+#   pip install -r requirements_vision.txt
+#
+# ⚠️ Note: These models require more VRAM than text-only models.
+#    8GB GPU users should use small batch sizes and shorter contexts.
+# ==============================================================================
+
+# Image processing
+Pillow>=10.0.0
+pillow-heif>=0.14.0
+
+# OpenCV for advanced image processing (optional)
+opencv-python>=4.8.0
+
+# Hugging Face image utilities
+timm>=0.9.0
+
+# CLIP model support
+open-clip-torch>=2.20.0
+
+# Image loading and transformations
+torchvision>=0.16.0
+
+# CLIP Interrogator (for generating descriptions from images)
+# Uncomment if you want this feature:
+# clip-interrogator>=0.6.0
+
+# Image download utilities
+requests>=2.31.0
+
+# Additional vision transformers
+einops>=0.7.0
+
